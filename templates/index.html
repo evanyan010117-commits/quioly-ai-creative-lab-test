@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Creative Lab</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f6f7f9;
+      --panel: #ffffff;
+      --text: #172033;
+      --muted: #667085;
+      --line: #d8dee8;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --accent: #0f766e;
+      --warn: #b45309;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.6;
+    }
+
+    main {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 32px 0 48px;
+    }
+
+    header {
+      margin-bottom: 22px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(28px, 4vw, 42px);
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      max-width: 760px;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(300px, 420px) 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    section,
+    form {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 20px;
+      box-shadow: 0 10px 28px rgba(16, 24, 40, 0.06);
+    }
+
+    label {
+      display: block;
+      margin: 0 0 14px;
+      font-weight: 650;
+    }
+
+    input,
+    textarea {
+      width: 100%;
+      margin-top: 6px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 11px 12px;
+      color: var(--text);
+      font: inherit;
+      background: #fff;
+    }
+
+    textarea {
+      min-height: 112px;
+      resize: vertical;
+    }
+
+    button {
+      width: 100%;
+      border: 0;
+      border-radius: 6px;
+      padding: 12px 16px;
+      color: #fff;
+      background: var(--primary);
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: var(--primary-dark);
+    }
+
+    button:disabled {
+      cursor: wait;
+      opacity: 0.72;
+    }
+
+    .score {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 16px;
+      color: var(--muted);
+    }
+
+    .score strong {
+      color: var(--accent);
+      font-size: 28px;
+    }
+
+    .output {
+      min-height: 520px;
+    }
+
+    .empty {
+      color: var(--muted);
+      border: 1px dashed var(--line);
+      border-radius: 8px;
+      padding: 26px;
+      background: #fbfcfe;
+    }
+
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      margin: 0;
+      color: #101828;
+      font-family: "Cascadia Mono", Consolas, monospace;
+      font-size: 14px;
+    }
+
+    details {
+      margin-top: 14px;
+      border-top: 1px solid var(--line);
+      padding-top: 12px;
+    }
+
+    summary {
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .feedback {
+      margin: 0 0 18px;
+      color: var(--warn);
+    }
+
+    @media (max-width: 860px) {
+      main {
+        width: min(100% - 20px, 680px);
+        padding-top: 20px;
+      }
+
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>AI Creative Lab</h1>
+      <p class="subtitle">输入一个项目想法，本地多 Agent 会自动提炼核心痛点、核心逻辑流、协作过程和 README 草稿。</p>
+    </header>
+
+    <div class="layout">
+      <form id="project-form">
+        <label>
+          项目名称
+          <input name="name" value="AI 简历优化助手" maxlength="80">
+        </label>
+        <label>
+          项目简介
+          <textarea name="description">帮助求职者把零散经历整理成更适合岗位投递的简历内容。</textarea>
+        </label>
+        <label>
+          目标用户
+          <input name="audience" value="应届生和转行求职者" maxlength="120">
+        </label>
+        <label>
+          技术关键词
+          <input name="keywords" value="Flask, 多 Agent, README, 本地演示" maxlength="160">
+        </label>
+        <button id="submit-button" type="submit">生成项目说明</button>
+      </form>
+
+      <section class="output">
+        <div id="result" class="empty">生成结果会显示在这里。</div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const form = document.querySelector("#project-form");
+    const result = document.querySelector("#result");
+    const button = document.querySelector("#submit-button");
+
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function formatStep(step) {
+      return `<details>
+        <summary>${escapeHtml(step.agent)}</summary>
+        <pre>${escapeHtml(JSON.stringify(step.content, null, 2))}</pre>
+      </details>`;
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      button.disabled = true;
+      button.textContent = "生成中...";
+      result.className = "";
+      result.innerHTML = '<p class="empty">多 Agent 正在协作生成内容。</p>';
+
+      const payload = Object.fromEntries(new FormData(form).entries());
+      const response = await fetch("/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await response.json();
+
+      result.innerHTML = `
+        <div class="score"><strong>${data.score}</strong><span>评审分数</span></div>
+        <p class="feedback">${escapeHtml(data.feedback)}</p>
+        <pre>${escapeHtml(data.final_result)}</pre>
+        ${data.steps.map(formatStep).join("")}
+      `;
+
+      button.disabled = false;
+      button.textContent = "生成项目说明";
+    });
+  </script>
+</body>
+</html>
